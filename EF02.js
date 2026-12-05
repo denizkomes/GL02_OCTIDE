@@ -1,5 +1,6 @@
 //P.15 du cdc explique ce qu'est un fichier .bp
 const fs = require("node:fs");
+const Fiche = require("./Fiche_prospect.js");
 
 function lireFichier(chemin) {
     return fs.readFileSync(chemin, "utf8");
@@ -21,7 +22,7 @@ function telephoneValide(telephone) {
 }
 
 
-/*
+
 function normaliser(texte) {
 
     let texteDecompose = texte.normalize("NFD");
@@ -40,7 +41,7 @@ function normaliser(texte) {
 
     return texteNormalise;
 }
-*/
+
 
 function domaineExiste(domaines, domaineRecherche) {
     for (const domaine of domaines) {
@@ -116,17 +117,17 @@ function importerBaseProspect(chemin) {
 
             let nom = ligne.substring("Nom :".length).trim();
 
-            prospectCourant = {
-                nom: nom,
-                prenom: "",
-                entreprise: "",
-                fonction: "",
-                email: "",
-                tel1: "",
-                tel2: "",
-                remarque: "",
-                domaine: domaineCourant
-            };
+            prospectCourant = new Fiche(
+                domaineCourant,
+                nom,
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                ""
+            );
         } else if (prospectCourant !== null) {
             const position = ligne.indexOf(":")
             if (position !== -1) {
@@ -158,7 +159,7 @@ function importerBaseProspect(chemin) {
                         break;
 
                     case "téléphone1":
-                        prospectCourant.tel1 = valeur;
+                        prospectCourant.telephone1 = valeur;
 
                         if (valeur !== "" && !telephoneValide(valeur)) {
                             avertissements.push({
@@ -170,7 +171,7 @@ function importerBaseProspect(chemin) {
                         break;
 
                     case "téléphone2":
-                        prospectCourant.tel2 = valeur;
+                        prospectCourant.telephone2 = valeur;
 
                         if (valeur !== "" && !telephoneValide(valeur)) {
                             avertissements.push({
@@ -243,21 +244,32 @@ function importerBaseProspect(chemin) {
 // Appel de la fonction à l'extérieur de celle-ci
 module.exports = {
     importerBaseProspect,
-    //normaliser,
+    normaliser,
     domaineExiste,
     compterProspects
 };
 
-//TESTTTT
+
+//lecture des fichiers
+const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
+const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
+const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
+const fichiercompta="./data_SujetB/ComptabilitEtGestion/prosp_1.bp";//vide
+const fichierpermtel="./data_SujetB/PermanenceTelephonique/prosp_1.bp";//1 fiche
+const fichierportique ="./data_SujetB/PortiquesDeSecurite/prosp_1.bp";//2tel
+
+
+
+///TESTTTT
 try {
-    const resultat = importerBaseProspect("testbp.bp");
+    const resultat = importerBaseProspect(fichierportique);
 
     console.log(resultat.prospects);
     console.log(resultat.domaines);
-    console.log(resultat.avertissements);
-    console.log(resultat.nombreFiches);
-    console.log(resultat.nombreDomaines);
-    console.log(resultat.bilanDomaines);
+    console.log("Nombre de fiches :", resultat.nombreFiches);
+    console.log("Nombre de domaines :", resultat.nombreDomaines);
+    console.log("Bilan par domaine :", resultat.bilanDomaines);
+    console.log("Avertissements :", resultat.avertissements);
 
 } catch (erreur) {
     console.error("Erreur d'importation :", erreur.message);
