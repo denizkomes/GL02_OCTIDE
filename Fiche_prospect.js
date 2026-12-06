@@ -14,6 +14,6 @@ class Fiche{
 
     }
 
-    
 }
 module.exports=Fiche; //permets le fichier d'etre accessible par d'autre fichiers
+

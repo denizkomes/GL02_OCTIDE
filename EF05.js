@@ -6,7 +6,51 @@ const rl = readline.createInterface({
 const Fiche = require("./Fiche_prospect.js")
 
 function normaliser(texte) {
-    return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+    //return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+
+    // On transforme les majuscules en minuscules
+    texte = texte.toLowerCase();
+
+    // On supprime les espaces au début et à la fin
+    texte = texte.trim();
+
+    // Dictionnaire permettant de remplacer les lettres accentuées
+    const accents = {
+        "à": "a", "â": "a", "ä": "a",
+        "é": "e", "è": "e", "ê": "e", "ë": "e",
+        "î": "i", "ï": "i",
+        "ô": "o", "ö": "o",
+        "ù": "u", "û": "u", "ü": "u",
+        "ÿ": "y",
+        "ç": "c"
+    };
+
+    let resultat = "";
+
+    for (const caractere of texte) {
+
+        // Si le caractère est présent dans le dictionnaire
+        if (accents[caractere] !== undefined) {
+
+            // On ajoute sa version sans accent
+            resultat += accents[caractere];
+
+        } else if (caractere.trim() === "") {
+
+            // On ajoute un espace seulement si le résultat
+            // ne se termine pas déjà par un espace
+            if (!resultat.endsWith(" ")) {
+                resultat += " ";
+            }
+
+        } else {
+
+            // Sinon, on conserve le caractère normalement
+            resultat += caractere;
+        }
+    }
+
+    return resultat;
 }
 
 function filtrer(liste, domaine) {
