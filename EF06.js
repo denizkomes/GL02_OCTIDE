@@ -1,55 +1,107 @@
-let prospects = [
+//Détecter les doublons - Le système doit identifier les groupes de fiches désignant probablement le même contact, sans jamais en supprimer
 
-    {
-        domaine: "",
-        nom: "",
-        prenom: "",
-        entreprise: "",
-        fonction: "",
-        email: "",
-        tel1: "",
-        tel2: "",
-        remarque: ""
-    },
+const Fiche = require("./Fiche_prospect");
 
-];
+function normaliser(texte) {
+    if (!texte) return "";
 
-function detecterDoublons(prospects) {
+    return String(texte)
+        .toLowerCase();
+}
 
-    let doublon = [];
-    let dejaVu = [];
+function normaliserTelephone(telephone) {
+    if (!telephone) return "";
+}
 
-    for (let i = 0; i < prospects.length; i++) {
+function doublons(fiche1, fiche2) {
 
-        if (dejaVu[i] !== true) {
+    // comparer les emails
+    const email1 = normaliser(fiche1.email);
+    const email2 = normaliser(fiche2.email);
 
-            let doublon = [prospects[i]];
-            dejaVu[i] = true;
+    if (email1 && email2 && email1 === email2) {
+        return true;
+    }
 
-            for (let j = i + 1; j < prospects.length; j++) {
+    // récupérer les nums
+    const telephones1 = [
+        normaliserTelephone(fiche1.telephone1),
+        normaliserTelephone(fiche1.telephone2)
+    ].filter(t => t !== "");
 
-                let p1 = prospects[i];
-                let p2 = prospects[j];
+    const telephones2 = [
+                normaliserTelephone(fiche1.telephone1),
+        normaliserTelephone(fiche1.telephone2)
+    ].filter(t => t !== "");
 
-                let memeIdentite =
-                    p1.nom === p2.nom &&
-                    p1.prenom === p2.prenom &&
-                    p1.entreprise === p2.entreprise;
-
-                let memeEmail =
-                    p1.email !== "" &&
-                    p1.email === p2.email;
-
-                if (memeIdentite || memeEmail) {
-
-                    doublon.push(p2);
-                    dejaVu[j] = true;
-                }
+    // comparer les nums
+    for (const tel1 of telephones1) {
+        for (const tel2 of telephones2) {
+            if (tel1 === tel2) {
+                return true;
             }
         }
     }
 
-    if (doublon.length === 0) {
-        console.log("No doublon, all good");
+    // comparer nom, prénom et entreprise
+    const nom1 = normaliser(fiche1.nom);
+    const prenom1 = normaliser(fiche1.prenom);
+    const entreprise1 = normaliser(fiche1.entreprise);
+
+    const nom2 = normaliser(fiche2.nom);
+    const prenom2 = normaliser(fiche2.prenom);
+    const entreprise2 = normaliser(fiche2.entreprise);
+
+    if (
+        nom1 && prenom1 &&
+        nom1 === nom2 &&
+        prenom1 === prenom2 &&
+        entreprise1 && entreprise1 === entreprise2
+    ) {
+        return true;
     }
+
+    return false;
 }
+
+// détecter et regrouper les doublons
+
+function detecterDoublons(listeFiches) {
+
+    const groupes = [];
+    const checked = [];
+
+    for (let i = 0; i < listeFiches.length; i++) {
+
+        if (checked.includes(i)) {
+            continue;
+        }
+
+        const groupe = [listeFiches[i]];
+        checked.push(i);
+
+        for (let j = i + 1; j < listeFiches.length; j++) {
+
+            if (checked.includes(j)) {
+                continue;
+            }
+
+            if (doublons(listeFiches[i], listeFiches[j])) {
+                groupe.push(listeFiches[j]);
+                checked.push(j);
+            }
+        }
+
+        if (groupe.length > 1) {
+            groupes.push(groupe);
+        }
+    }
+
+    return groupes;
+}
+
+// exporter les fonctions
+module.exports = {
+    doublons,
+    detecterDoublons
+};
