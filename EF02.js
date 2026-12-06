@@ -249,7 +249,7 @@ module.exports = {
     compterProspects
 };
 
-
+/*
 //lecture des fichiers
 const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
 const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
@@ -274,3 +274,4 @@ try {
 } catch (erreur) {
     console.error("Erreur d'importation :", erreur.message);
 }
+*/
