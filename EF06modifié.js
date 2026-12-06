@@ -2,7 +2,6 @@
  // Le système identifie les groupes de fiches désignant probablement le même contact, sans jamais en supprimer.
 
 const Fiche = require("./Fiche_prospect");
-const { doublons, detecterDoublons } = require("./EF06");
 
 const fichierimprimantes =
     "./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp";
