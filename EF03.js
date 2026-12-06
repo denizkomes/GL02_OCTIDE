@@ -16,17 +16,17 @@ const listeperm=importerBaseProspect(fichierpermtel);
 let listetest=[...listeperm.prospects,...listeboissons.prospects,...listeportique.prospects];//liste pour tester le code
 //console.log(listetest);
 
-//note à faire
-//truc doublons
+
+//truc doublons besoin EF07
 //traiter les erreurs
 function exportBaseProspect(listeprospect,nomdufichier){
-    listeprospect.sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
+    let copie=listeprospect.sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
     let domaineactuel="";
-    let lignedomaine="### Domaine : "+domaineactuel+"\n";
-    for(const i of listeprospect){
+    let lignedomaine="### Domaine : "+domaineactuel+"\r\n";
+    for(const i of copie){
         if(domaineactuel === ""){//lecture de la première fiche
             domaineactuel= i.domaine;
-            const lignedomaine="### Domaine : "+domaineactuel+"\n";
+            const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
             fs.writeFileSync(nomdufichier,lignedomaine, "utf8");
         }
         //else if(domaineactuel === i.domaine){//on continue sur le meme domaine
@@ -34,17 +34,17 @@ function exportBaseProspect(listeprospect,nomdufichier){
         //}
         else if(domaineactuel != i.domaine){//on passe à un autre domaine
             domaineactuel= i.domaine;
-            const lignedomaine="### Domaine : "+domaineactuel+"\n";
+            const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
             fs.appendFileSync(nomdufichier,lignedomaine, "utf8");
         }
-        const lignenom="Nom : "+i.nom+"\n";
-        const ligneprenom="Prénom : "+i.prenom+"\n";
-        const ligneentreprise="Entreprise : "+i.entreprise+"\n";
-        const lignefonction="Fonction : "+i.fonction+"\n";
-        const lignemail="Email : "+i.email+"\n";
-        const lignetel1="Téléphone1 : "+i.telephone1+"\n";
-        const lignetel2="Téléphone2 : "+i.telephone2+"\n";
-        const ligneremarque="Remarque : "+i.remarque+"\n";
+        const lignenom="Nom : "+i.nom+"\r\n";
+        const ligneprenom="Prénom : "+i.prenom+"\r\n";
+        const ligneentreprise="Entreprise : "+i.entreprise+"\r\n";
+        const lignefonction="Fonction : "+i.fonction+"\r\n";
+        const lignemail="Email : "+i.email+"\r\n";
+        const lignetel1="Téléphone1 : "+i.telephone1+"\r\n";
+        const lignetel2="Téléphone2 : "+i.telephone2+"\r\n";
+        const ligneremarque="Remarque : "+i.remarque+"\r\n";
         fs.appendFileSync(nomdufichier,lignenom, "utf8");
         fs.appendFileSync(nomdufichier,ligneprenom, "utf8");
         fs.appendFileSync(nomdufichier,ligneentreprise, "utf8");
@@ -59,5 +59,5 @@ function exportBaseProspect(listeprospect,nomdufichier){
     }
     fs.appendFileSync(nomdufichier,"END", "utf8");
 }
-//exportBaseProspect(listetest,"testexportbp");
+//exportBaseProspect(listetest,"testexportbp.bp");
 
