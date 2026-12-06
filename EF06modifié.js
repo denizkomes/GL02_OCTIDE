@@ -38,7 +38,7 @@ function normaliserTelephone(telephone) {
 }
 
 // Comparer deux fiches
-function comparer(fiche1, fiche2) {
+function doublons(fiche1, fiche2) {
 
     // Comparer les emails
     const email1 = normaliser(fiche1.email);
