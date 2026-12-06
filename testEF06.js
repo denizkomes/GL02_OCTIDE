@@ -1,5 +1,5 @@
 const Fiche = require("./Fiche_prospect");
-const { doublons, detecterDoublons } = require("./EF06");
+const { doublons, detecterDoublons } = require("./EF06modifié");
 const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
 const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
 const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
