@@ -1,6 +1,27 @@
  // Détecter les doublons
  // Le système identifie les groupes de fiches désignant probablement le même contact, sans jamais en supprimer.
 
+const Fiche = require("./Fiche_prospect");
+const { doublons, detecterDoublons } = require("./EF06");
+
+const fichierimprimantes =
+    "./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp";
+
+const fichierboissons =
+    "./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp";
+
+const fichiercession =
+    "./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp";
+
+const fichiercompta =
+    "./data_SujetB/ComptabilitEtGestion/prosp_1.bp";
+
+const fichierpermtel =
+    "./data_SujetB/PermanenceTelephonique/prosp_1.bp";
+
+const fichierportique =
+    "./data_SujetB/PortiquesDeSecurite/prosp_1.bp";
+
 function normaliser(texte) {
     if (!texte) return "";
 
