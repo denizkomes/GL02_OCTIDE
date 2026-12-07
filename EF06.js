@@ -119,6 +119,9 @@ function detecterDoublons(listeFiches) {
         if (groupe.length > 1) {
             groupes.push(groupe);
         }
+        else {
+            console.log("rien à comparer");
+        }
     }
 
     return groupes;

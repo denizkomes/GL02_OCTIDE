@@ -56,5 +56,8 @@ for (let i = 0; i < listeFiches.length; i++) {
             console.log(listeFiches[i]);
             console.log(listeFiches[j]);
         }
+        else {
+            console.log("rien à comparer")
+        }
     }
 }
