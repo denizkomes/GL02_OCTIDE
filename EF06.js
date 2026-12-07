@@ -1,27 +1,45 @@
-//Détecter les doublons - Le système doit identifier les groupes de fiches désignant probablement le même contact, sans jamais en supprimer
-const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp";
-const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp";
-const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp";
-const fichiercompta="./data_SujetB/ComptabilitEtGestion/prosp_1.bp";
-const fichierpermtel="./data_SujetB/PermanenceTelephonique/prosp_1.bp";
-const fichierportique ="./data_SujetB/PortiquesDeSecurite/prosp_1.bp";
+ // Détecter les doublons
+ // Le système identifie les groupes de fiches désignant probablement le même contact, sans jamais en supprimer.
 
 const Fiche = require("./Fiche_prospect");
+
+const fichierimprimantes =
+    "./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp";
+
+const fichierboissons =
+    "./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp";
+
+const fichiercession =
+    "./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp";
+
+const fichiercompta =
+    "./data_SujetB/ComptabilitEtGestion/prosp_1.bp";
+
+const fichierpermtel =
+    "./data_SujetB/PermanenceTelephonique/prosp_1.bp";
+
+const fichierportique =
+    "./data_SujetB/PortiquesDeSecurite/prosp_1.bp";
 
 function normaliser(texte) {
     if (!texte) return "";
 
     return String(texte)
+        .trim()
         .toLowerCase();
 }
 
+// Normaliser les numéros de téléphone
 function normaliserTelephone(telephone) {
     if (!telephone) return "";
+
+    return String(telephone).replace(/\D/g, "");
 }
 
+// Comparer deux fiches
 function doublons(fiche1, fiche2) {
 
-    // comparer les emails
+    // Comparer les emails
     const email1 = normaliser(fiche1.email);
     const email2 = normaliser(fiche2.email);
 
@@ -29,18 +47,19 @@ function doublons(fiche1, fiche2) {
         return true;
     }
 
-    // récupérer les nums
+    // Récupérer les numéros de la fiche 1
     const telephones1 = [
         normaliserTelephone(fiche1.telephone1),
         normaliserTelephone(fiche1.telephone2)
     ].filter(t => t !== "");
 
+    // Récupérer les numéros de la fiche 2
     const telephones2 = [
-                normaliserTelephone(fiche1.telephone1),
-        normaliserTelephone(fiche1.telephone2)
+        normaliserTelephone(fiche2.telephone1),
+        normaliserTelephone(fiche2.telephone2)
     ].filter(t => t !== "");
 
-    // comparer les nums
+    // Comparer les numéros
     for (const tel1 of telephones1) {
         for (const tel2 of telephones2) {
             if (tel1 === tel2) {
@@ -49,7 +68,7 @@ function doublons(fiche1, fiche2) {
         }
     }
 
-    // comparer nom, prénom et entreprise
+    // Comparer nom, prénom et entreprise
     const nom1 = normaliser(fiche1.nom);
     const prenom1 = normaliser(fiche1.prenom);
     const entreprise1 = normaliser(fiche1.entreprise);
@@ -70,8 +89,7 @@ function doublons(fiche1, fiche2) {
     return false;
 }
 
-// détecter et regrouper les doublons
-
+// Détecter et regrouper les doublons
 function detecterDoublons(listeFiches) {
 
     const groupes = [];
@@ -106,7 +124,7 @@ function detecterDoublons(listeFiches) {
     return groupes;
 }
 
-// exporter les fonctions
+// Exporter les fonctions
 module.exports = {
     doublons,
     detecterDoublons
