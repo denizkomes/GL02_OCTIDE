@@ -1,7 +1,8 @@
- // Détecter les doublons
- // Le système identifie les groupes de fiches désignant probablement le même contact, sans jamais en supprimer.
+// Détecter les doublons
+// Le système identifie les groupes de fiches désignant probablement le même contact, sans jamais en supprimer.
 
 const Fiche = require("./Fiche_prospect");
+const { normaliser } = require("./EF02.js")
 
 const fichierimprimantes =
     "./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp";
@@ -21,21 +22,15 @@ const fichierpermtel =
 const fichierportique =
     "./data_SujetB/PortiquesDeSecurite/prosp_1.bp";
 
-function normaliser(texte) {
-    if (!texte) return "";
 
-    return String(texte)
-        .trim()
-        .toLowerCase();
-}
-
+/*
 // Normaliser les numéros de téléphone
 function normaliserTelephone(telephone) {
     if (!telephone) return "";
 
     return String(telephone).replace(/\D/g, "");
 }
-
+*/
 // Comparer deux fiches
 function doublons(fiche1, fiche2) {
 
@@ -46,27 +41,28 @@ function doublons(fiche1, fiche2) {
     if (email1 && email2 && email1 === email2) {
         return true;
     }
-
-    // Récupérer les numéros de la fiche 1
-    const telephones1 = [
-        normaliserTelephone(fiche1.telephone1),
-        normaliserTelephone(fiche1.telephone2)
-    ].filter(t => t !== "");
-
-    // Récupérer les numéros de la fiche 2
-    const telephones2 = [
-        normaliserTelephone(fiche2.telephone1),
-        normaliserTelephone(fiche2.telephone2)
-    ].filter(t => t !== "");
-
-    // Comparer les numéros
-    for (const tel1 of telephones1) {
-        for (const tel2 of telephones2) {
-            if (tel1 === tel2) {
-                return true;
+    /*
+        // Récupérer les numéros de la fiche 1
+        const telephones1 = [
+            normaliserTelephone(fiche1.telephone1),
+            normaliserTelephone(fiche1.telephone2)
+        ].filter(t => t !== "");
+    
+        // Récupérer les numéros de la fiche 2
+        const telephones2 = [
+            normaliserTelephone(fiche2.telephone1),
+            normaliserTelephone(fiche2.telephone2)
+        ].filter(t => t !== "");
+    
+        // Comparer les numéros
+        for (const tel1 of telephones1) {
+            for (const tel2 of telephones2) {
+                if (tel1 === tel2) {
+                    return true;
+                }
             }
         }
-    }
+        */
 
     // Comparer nom, prénom et entreprise
     const nom1 = normaliser(fiche1.nom);
@@ -78,19 +74,24 @@ function doublons(fiche1, fiche2) {
     const entreprise2 = normaliser(fiche2.entreprise);
 
     if (
-        nom1 && prenom1 &&
+        (nom1 || prenom1 || entreprise1) &&
         nom1 === nom2 &&
         prenom1 === prenom2 &&
-        entreprise1 && entreprise1 === entreprise2
+        entreprise1 === entreprise2
     ) {
         return true;
     }
 
     return false;
 }
-
 // Détecter et regrouper les doublons
 function detecterDoublons(listeFiches) {
+
+    // Vérifier qu'il y a au moins deux fiches à comparer
+    if (listeFiches.length < 2) {
+        console.log("Rien à comparer");
+        return [];
+    }
 
     const groupes = [];
     const checked = [];
@@ -104,24 +105,32 @@ function detecterDoublons(listeFiches) {
         const groupe = [listeFiches[i]];
         checked.push(i);
 
-        for (let j = i + 1; j < listeFiches.length; j++) {
+        // Parcourir les fiches du groupe
+        for (let k = 0; k < groupe.length; k++) {
 
-            if (checked.includes(j)) {
-                continue;
-            }
+            // Comparer avec les autres fiches
+            for (let j = i + 1; j < listeFiches.length; j++) {
 
-            if (doublons(listeFiches[i], listeFiches[j])) {
-                groupe.push(listeFiches[j]);
-                checked.push(j);
+                if (checked.includes(j)) {
+                    continue;
+                }
+
+                if (doublons(groupe[k], listeFiches[j])) {
+                    groupe.push(listeFiches[j]);
+                    checked.push(j);
+                }
             }
         }
 
+        // Ajouter le groupe une fois qu'il est complet
         if (groupe.length > 1) {
             groupes.push(groupe);
         }
-        else {
-            console.log("rien à comparer");
-        }
+    }
+
+    // Vérifier si aucun doublon n'a été détecté
+    if (groupes.length === 0) {
+        console.log("Aucun doublon détecté");
     }
 
     return groupes;

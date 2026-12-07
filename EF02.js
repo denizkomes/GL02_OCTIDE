@@ -244,7 +244,7 @@ function importerBaseProspect(chemin) {
 // Appel de la fonction à l'extérieur de celle-ci
 module.exports = {
     importerBaseProspect,
-    normaliser,
+    normaliser, //Pour EF06
     domaineExiste,
     compterProspects
 };
