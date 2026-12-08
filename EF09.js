@@ -58,4 +58,5 @@ function consulter_chronologie(listeprospect){
     }
     console.log("Événements non datés :"+nonDates.length);
 }
-consulter_chronologie(listeboissons.prospects);
+//consulter_chronologie(listeboissons.prospects);
+module.exports={consulter_chronologie};

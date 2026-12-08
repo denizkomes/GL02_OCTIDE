@@ -92,5 +92,6 @@ async function exportBaseProspect(listeprospect,nomdufichier){
     }
     
 }
-exportBaseProspect(listetest,"testexportbp.bp");
+module.exports={exportBaseProspect}
+//exportBaseProspect(listetest,"testexportbp.bp");
 

@@ -132,4 +132,5 @@ console.log("TOTAL".padEnd(42)+String(total_fiche).padStart(6)+String(total_dist
     console.log("Légende : # = 1 fiche");
 }
 
-visualiser_par_domaine(listetest);
+//visualiser_par_domaine(listetest);
+module.exports={visualiser_par_domaine};
