@@ -2,10 +2,15 @@
 
 Projet GL02 - Sujet B - Automne 2026
 
-Équipe CNM :
+Équipe du cahier des charges CNM :
 - Orlin Cabrel NANMEGNI NYAMI
 - Nathan VILLETTE
 - Mathieu DESSAULX
+
+Équipe du développement Octide:
+- Océane BRALEY
+- Déniz Kömesögütlü
+- Tiphaine Delaporte
 
 ## Présentation du projet
 
