@@ -1,8 +1,11 @@
-//const fs = require("fs");
 import fs from "node:fs";
-//const Fiche = require('./Fiche_prospect');
 import Fiche from "./Fiche_prospect.js";
+import { doublons,detecterDoublons } from "./EF06.js";
 import { importerBaseProspect } from "./EF02.js";
+import readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+
+
 const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
 const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
 const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
@@ -19,19 +22,44 @@ let listetest=[...listeperm.prospects,...listeboissons.prospects,...listeportiqu
 
 //truc doublons besoin EF07
 //traiter les erreurs
-function exportBaseProspect(listeprospect,nomdufichier){
+async function exportBaseProspect(listeprospect,nomdufichier){
     let copie=[...listeprospect].sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
+    if (listeprospect.length===0){
+        console.log("La collection est vide");
+        return;
+    }
+    if (detecterDoublons(listeprospect).length>0){
+        const rl = readline.createInterface({ input, output }); //on demande à l'utilisateur s'il veut continuer
+        let rep="";
+    try {
+        while (rep !== "1" && rep !== "2") {
+            rep = (await rl.question("Il existe encore des doublons dans la collection, souhaitez-vous continuer quand même ? (1=oui, 2=non) : ")).trim();
+        }
+    } finally {
+        rl.close();
+    }
+    if (rep === "2") return;
+    }
+    if (fs.existsSync(nomdufichier)){
+    const rl = readline.createInterface({ input, output });
+    let rep="";
+    try {
+        while (rep !== "1" && rep !== "2") {
+            rep = (await rl.question("Le fichier existe déjà, voulez-vous l'écraser ? (1=oui, 2=non) : ")).trim();
+        }
+    } finally {
+        rl.close();
+    }
+    if (rep === "2") return;
+}
+    try{
     let domaineactuel="";
-    let lignedomaine="### Domaine : "+domaineactuel+"\r\n";
     for(const i of copie){
         if(domaineactuel === ""){//lecture de la première fiche
             domaineactuel= i.domaine;
             const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
             fs.writeFileSync(nomdufichier,lignedomaine, "utf8");
         }
-        //else if(domaineactuel === i.domaine){//on continue sur le meme domaine
-
-        //}
         else if(domaineactuel != i.domaine){//on passe à un autre domaine
             domaineactuel= i.domaine;
             const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
@@ -58,6 +86,11 @@ function exportBaseProspect(listeprospect,nomdufichier){
 
     }
     fs.appendFileSync(nomdufichier,"END", "utf8");
+    }
+    catch(e){
+        console.log("Erreur d'écriture : "+e.message);
+    }
+    
 }
-//exportBaseProspect(listetest,"testexportbp.bp");
+exportBaseProspect(listetest,"testexportbp.bp");
 
