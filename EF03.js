@@ -20,7 +20,7 @@ let listetest=[...listeperm.prospects,...listeboissons.prospects,...listeportiqu
 //truc doublons besoin EF07
 //traiter les erreurs
 function exportBaseProspect(listeprospect,nomdufichier){
-    let copie=listeprospect.sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
+    let copie=[...listeprospect].sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
     let domaineactuel="";
     let lignedomaine="### Domaine : "+domaineactuel+"\r\n";
     for(const i of copie){
