@@ -1,4 +1,4 @@
-//P.15 du cdc explique ce qu'est un fichier .bp
+// P.15 du cdc explique ce qu'est un fichier .bp
 const fs = require("node:fs");
 const Fiche = require("./Fiche_prospect.js");
 
@@ -11,7 +11,6 @@ function telephoneValide(telephone) {
         return false;
     }
 
-
     for (const caractere of telephone) {
         if (caractere < "0" || caractere > "9") {
             return false;
@@ -22,18 +21,11 @@ function telephoneValide(telephone) {
 }
 
 
-
 function normaliser(texte) {
 
     let texteDecompose = texte.normalize("NFD");
-
-
     let texteSansAccents = texteDecompose.replace(/[\u0300-\u036f]/g, "");
-
-
     let texteMinuscule = texteSansAccents.toLowerCase();
-
-
     let texteSansEspaces = texteMinuscule.trim();
 
     // Remplacer les espaces successifs par un seul espace
@@ -44,6 +36,7 @@ function normaliser(texte) {
 
 
 function domaineExiste(domaines, domaineRecherche) {
+
     for (const domaine of domaines) {
         if (normaliser(domaine) === normaliser(domaineRecherche)) {
             return true;
@@ -52,6 +45,7 @@ function domaineExiste(domaines, domaineRecherche) {
 
     return false;
 }
+
 
 function compterProspects(prospects, domaineRecherche) {
     let compteur = 0;
@@ -65,10 +59,35 @@ function compterProspects(prospects, domaineRecherche) {
     return compteur;
 }
 
+
+// Vérifier l'identité de la fiche avant de l'ajouter
+function ajouterProspect(prospects, prospect, avertissements, chemin, numeroLigne) {
+
+    if (prospect === null) {
+        return;
+    }
+
+    if (
+        prospect.nom.trim() === "" &&
+        prospect.prenom.trim() === "" &&
+        prospect.entreprise.trim() === ""
+    ) {
+        avertissements.push({
+            fichier: chemin,
+            ligne: numeroLigne,
+            message: "Prospect sans identité, fiche ignorée"
+        });
+
+    } else {
+        prospects.push(prospect);
+    }
+}
+
+
 function importerBaseProspect(chemin) {
 
     const contenu = lireFichier(chemin);
-    const lignes = contenu.split(/\r?\n/); //Signes à la fin permettent de lire les fin lignes
+    const lignes = contenu.replace(/^\uFEFF/, "").split(/\r?\n/);
 
     let domaineCourant = "Non renseigné";
     let domaines = [];
@@ -76,46 +95,77 @@ function importerBaseProspect(chemin) {
     let prospectCourant = null;
     let endTrouve = false;
     let avertissements = [];
-    let numeroLigne = 0
+    let numeroLigne = 0;
     let domaineTrouve = false;
-
+    let debutProspect = 0;
 
     for (const ligne of lignes) {
-        numeroLigne++
+
+        numeroLigne++;
+
         if (ligne.trim().toUpperCase() === "END") {
             endTrouve = true;
             break;
         }
+
         if (ligne.toLowerCase().startsWith("### domaine :")) {
+
             if (prospectCourant !== null) {
-                prospects.push(prospectCourant);
+
+                ajouterProspect(
+                    prospects, prospectCourant,
+                    avertissements, chemin, debutProspect
+                );
+
                 prospectCourant = null;
             }
 
-            domaineCourant = ligne.substring("### Domaine :".length).trim();//Méthode substring enlève lingueur de la chaine de caractère que t'as mit
+            domaineCourant = ligne.substring("### Domaine :".length).trim();
+
+            // Si le domaine est vide
+            if (domaineCourant === "") {
+
+                domaineCourant = "Non renseigné";
+
+                avertissements.push({
+                    fichier: chemin,
+                    ligne: numeroLigne,
+                    message: "Domaine vide"
+                });
+            }
+
             if (!domaineExiste(domaines, domaineCourant)) {
                 domaines.push(domaineCourant);
-            };
+            }
+
             domaineTrouve = true;
 
-        } else if (ligne.toLowerCase().startsWith("nom :")) { // D'après la p.10 du cdc un fiche commence toujours par une ligne nom
+        } else if (ligne.toLowerCase().startsWith("nom :")) {
+
+            // D'après la p.10 du cdc une fiche commence toujours par Nom
             if (domaineTrouve === false) {
+
                 avertissements.push({
                     fichier: chemin,
                     ligne: numeroLigne,
                     message: "Prospect sans domaine"
                 });
 
-
                 if (!domaineExiste(domaines, domaineCourant)) {
                     domaines.push(domaineCourant);
-                };
+                }
             }
+
             if (prospectCourant !== null) {
-                prospects.push(prospectCourant);
+
+                ajouterProspect(
+                    prospects, prospectCourant,
+                    avertissements, chemin, debutProspect
+                );
             }
 
             let nom = ligne.substring("Nom :".length).trim();
+            debutProspect = numeroLigne;
 
             prospectCourant = new Fiche(
                 domaineCourant,
@@ -128,13 +178,18 @@ function importerBaseProspect(chemin) {
                 "",
                 ""
             );
+
         } else if (prospectCourant !== null) {
-            const position = ligne.indexOf(":")
+
+            const position = ligne.indexOf(":");
+
             if (position !== -1) {
-                const champ = ligne.substring(0, position).trim().toLowerCase() //Substring pour extraire une sous chaine (morceau de texte)
+
+                const champ = ligne.substring(0, position).trim().toLowerCase();
                 const valeur = ligne.substring(position + 1).trim();
 
                 switch (champ) {
+
                     case "prénom":
                         prospectCourant.prenom = valeur;
                         break;
@@ -148,7 +203,9 @@ function importerBaseProspect(chemin) {
                         break;
 
                     case "email":
+
                         prospectCourant.email = valeur;
+
                         if (valeur !== "" && !valeur.includes("@")) {
                             avertissements.push({
                                 fichier: chemin,
@@ -156,9 +213,11 @@ function importerBaseProspect(chemin) {
                                 message: "Email sans @"
                             });
                         }
+
                         break;
 
                     case "téléphone1":
+
                         prospectCourant.telephone1 = valeur;
 
                         if (valeur !== "" && !telephoneValide(valeur)) {
@@ -168,9 +227,11 @@ function importerBaseProspect(chemin) {
                                 message: "Téléphone1 incorrect"
                             });
                         }
+
                         break;
 
                     case "téléphone2":
+
                         prospectCourant.telephone2 = valeur;
 
                         if (valeur !== "" && !telephoneValide(valeur)) {
@@ -178,8 +239,9 @@ function importerBaseProspect(chemin) {
                                 fichier: chemin,
                                 ligne: numeroLigne,
                                 message: "Téléphone2 incorrect"
-                            })
+                            });
                         }
+
                         break;
 
                     case "remarque":
@@ -187,21 +249,27 @@ function importerBaseProspect(chemin) {
                         break;
 
                     default:
+
                         avertissements.push({
                             fichier: chemin,
                             ligne: numeroLigne,
                             message: "Champ inconnu : " + champ
                         });
+
                         break;
                 }
+
             } else if (ligne.trim() !== "") {
+
                 avertissements.push({
                     fichier: chemin,
                     ligne: numeroLigne,
                     message: "Ligne mal formée : " + ligne
                 });
             }
+
         } else if (ligne.trim() !== "") {
+
             avertissements.push({
                 fichier: chemin,
                 ligne: numeroLigne,
@@ -210,11 +278,17 @@ function importerBaseProspect(chemin) {
         }
     }
 
+    // Ajouter la dernière fiche lue
     if (prospectCourant !== null) {
-        prospects.push(prospectCourant);
+
+        ajouterProspect(
+            prospects, prospectCourant,
+            avertissements, chemin, debutProspect
+        );
     }
 
     if (endTrouve === false) {
+
         avertissements.push({
             fichier: chemin,
             ligne: numeroLigne,
@@ -225,6 +299,7 @@ function importerBaseProspect(chemin) {
     let bilanDomaines = [];
 
     for (const domaine of domaines) {
+
         bilanDomaines.push({
             domaine: domaine,
             nombreFiches: compterProspects(prospects, domaine)
@@ -237,41 +312,13 @@ function importerBaseProspect(chemin) {
         avertissements: avertissements,
         nombreFiches: prospects.length,
         nombreDomaines: domaines.length,
-        bilanDomaines: bilanDomaines,
+        bilanDomaines: bilanDomaines
     };
 }
 
-// Appel de la fonction à l'extérieur de celle-ci
 module.exports = {
     importerBaseProspect,
-    normaliser, //Pour EF06
+    normaliser,
     domaineExiste,
     compterProspects
 };
-
-/*
-//lecture des fichiers
-const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
-const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
-const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
-const fichiercompta="./data_SujetB/ComptabilitEtGestion/prosp_1.bp";//vide
-const fichierpermtel="./data_SujetB/PermanenceTelephonique/prosp_1.bp";//1 fiche
-const fichierportique ="./data_SujetB/PortiquesDeSecurite/prosp_1.bp";//2tel
-
-
-
-///TESTTTT
-try {
-    const resultat = importerBaseProspect(fichierportique);
-
-    console.log(resultat.prospects);
-    console.log(resultat.domaines);
-    console.log("Nombre de fiches :", resultat.nombreFiches);
-    console.log("Nombre de domaines :", resultat.nombreDomaines);
-    console.log("Bilan par domaine :", resultat.bilanDomaines);
-    console.log("Avertissements :", resultat.avertissements);
-
-} catch (erreur) {
-    console.error("Erreur d'importation :", erreur.message);
-}
-*/

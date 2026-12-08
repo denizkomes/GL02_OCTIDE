@@ -1,97 +1,293 @@
-import fs from "node:fs";
-import Fiche from "./Fiche_prospect.js";
-import { doublons,detecterDoublons } from "./EF06.js";
-import { importerBaseProspect } from "./EF02.js";
-import readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+const fs = require("node:fs");
+const path = require("node:path");
+const { detecterDoublons } = require("./EF06.js");
+const { normaliser, importerBaseProspect } = require("./EF02.js");
+
+const champs = [
+    "nom", "prenom", "entreprise", "fonction",
+    "email", "telephone1", "telephone2", "remarque"
+];
+
+// Vérifier que la valeur est compatible avec le format .bp
+function valeurValide(valeur) {
+
+    if (typeof valeur !== "string") {
+        return false;
+    }
+
+    // Vérifier qu'il n'y a pas d'espaces au début ou à la fin
+    if (valeur !== valeur.trim()) {
+        return false;
+    }
+
+    // Vérifier qu'il n'y a pas de caractères de contrôle
+    for (const caractere of valeur) {
+
+        const code = caractere.charCodeAt(0);
+
+        if (code < 32 || code === 127) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Relire le fichier et vérifier qu'on n'a pas perdu de données
+function verifierExport(chemin, domaines, fichesAttendues) {
+
+    const resultat = importerBaseProspect(chemin);
+
+    if (
+        resultat.nombreFiches !== fichesAttendues.length ||
+        resultat.nombreDomaines !== domaines.length
+    ) {
+        return false;
+    }
+
+    for (let i = 0; i < domaines.length; i++) {
+
+        if (resultat.domaines[i] !== domaines[i]) {
+            return false;
+        }
+    }
+
+    for (let i = 0; i < fichesAttendues.length; i++) {
+
+        const fiche = resultat.prospects[i];
+        const attendue = fichesAttendues[i];
+
+        if (normaliser(fiche.domaine) !== normaliser(attendue.domaine)) {
+            return false;
+        }
+
+        for (const champ of champs) {
+
+            if (fiche[champ] !== attendue[champ]) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
 
 
-const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
-const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
-const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
-const fichiercompta="./data_SujetB/ComptabilitEtGestion/prosp_1.bp";//vide
-const fichierpermtel="./data_SujetB/PermanenceTelephonique/prosp_1.bp";//1 fiche
-const fichierportique ="./data_SujetB/PortiquesDeSecurite/prosp_1.bp";//2tel
+async function exportBaseProspect(listeprospect, nomdufichier, rl, groupesEnAttente = null, domainesConnus = []) {
 
-const listeboissons=importerBaseProspect(fichierboissons);
-const listeportique=importerBaseProspect(fichierportique);
-const listeperm=importerBaseProspect(fichierpermtel);
-let listetest=[...listeperm.prospects,...listeboissons.prospects,...listeportique.prospects];//liste pour tester le code
-//console.log(listetest);
-
-
-//truc doublons besoin EF07
-//traiter les erreurs
-async function exportBaseProspect(listeprospect,nomdufichier){
-    let copie=[...listeprospect].sort((a,b) => a.domaine.localeCompare(b.domaine));//on classe les fiches par ordre alphabetique du domaine pour pouvoir les regrouper par domaine
-    if (listeprospect.length===0){
+    if (listeprospect.length === 0) {
         console.log("La collection est vide");
-        return;
+        return false;
     }
-    if (detecterDoublons(listeprospect).length>0){
-        const rl = readline.createInterface({ input, output }); //on demande à l'utilisateur s'il veut continuer
-        let rep="";
-    try {
-        while (rep !== "1" && rep !== "2") {
-            rep = (await rl.question("Il existe encore des doublons dans la collection, souhaitez-vous continuer quand même ? (1=oui, 2=non) : ")).trim();
-        }
-    } finally {
-        rl.close();
-    }
-    if (rep === "2") return;
-    }
-    if (fs.existsSync(nomdufichier)){
-    const rl = readline.createInterface({ input, output });
-    let rep="";
-    try {
-        while (rep !== "1" && rep !== "2") {
-            rep = (await rl.question("Le fichier existe déjà, voulez-vous l'écraser ? (1=oui, 2=non) : ")).trim();
-        }
-    } finally {
-        rl.close();
-    }
-    if (rep === "2") return;
-}
-    try{
-    let domaineactuel="";
-    for(const i of copie){
-        if(domaineactuel === ""){//lecture de la première fiche
-            domaineactuel= i.domaine;
-            const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
-            fs.writeFileSync(nomdufichier,lignedomaine, "utf8");
-        }
-        else if(domaineactuel != i.domaine){//on passe à un autre domaine
-            domaineactuel= i.domaine;
-            const lignedomaine="### Domaine : "+domaineactuel+"\r\n";
-            fs.appendFileSync(nomdufichier,lignedomaine, "utf8");
-        }
-        const lignenom="Nom : "+i.nom+"\r\n";
-        const ligneprenom="Prénom : "+i.prenom+"\r\n";
-        const ligneentreprise="Entreprise : "+i.entreprise+"\r\n";
-        const lignefonction="Fonction : "+i.fonction+"\r\n";
-        const lignemail="Email : "+i.email+"\r\n";
-        const lignetel1="Téléphone1 : "+i.telephone1+"\r\n";
-        const lignetel2="Téléphone2 : "+i.telephone2+"\r\n";
-        const ligneremarque="Remarque : "+i.remarque+"\r\n";
-        fs.appendFileSync(nomdufichier,lignenom, "utf8");
-        fs.appendFileSync(nomdufichier,ligneprenom, "utf8");
-        fs.appendFileSync(nomdufichier,ligneentreprise, "utf8");
-        fs.appendFileSync(nomdufichier,lignefonction, "utf8");
-        fs.appendFileSync(nomdufichier,lignemail, "utf8");
-        fs.appendFileSync(nomdufichier,lignetel1, "utf8");
-        if(i.telephone2!=""){
-            fs.appendFileSync(nomdufichier,lignetel2, "utf8");
-        }
-        fs.appendFileSync(nomdufichier,ligneremarque, "utf8");
 
+    // Vérifier s'il reste des doublons
+    if (groupesEnAttente === null) {
+        groupesEnAttente = detecterDoublons(listeprospect, [], true).length;
     }
-    fs.appendFileSync(nomdufichier,"END", "utf8");
-    }
-    catch(e){
-        console.log("Erreur d'écriture : "+e.message);
-    }
-    
-}
-module.exports={exportBaseProspect}
-//exportBaseProspect(listetest,"testexportbp.bp");
 
+    if (groupesEnAttente > 0) {
+
+        let rep = "";
+
+        while (rep !== "1" && rep !== "2") {
+
+            rep = (await rl.question(
+                "Il reste des doublons. Continuer ? (1=oui, 2=non) : "
+            )).trim();
+        }
+
+        if (rep === "2") {
+            return false;
+        }
+    }
+
+    // Vérifier si le fichier existe déjà
+    let ecrasement = false;
+
+    if (fs.existsSync(nomdufichier)) {
+
+        let rep = "";
+
+        while (rep !== "1" && rep !== "2") {
+
+            rep = (await rl.question(
+                "Le fichier existe déjà. L'écraser ? (1=oui, 2=non) : "
+            )).trim();
+        }
+
+        if (rep === "2") {
+            return false;
+        }
+
+        ecrasement = true;
+    }
+
+    const listenomdomaine = [];
+
+    // Récupérer les domaines même s'ils ne contiennent aucune fiche
+    for (const domaine of domainesConnus) {
+
+        let existe = false;
+
+        for (const d of listenomdomaine) {
+
+            if (normaliser(d) === normaliser(domaine)) {
+                existe = true;
+                break;
+            }
+        }
+
+        if (existe === false) {
+            listenomdomaine.push(domaine);
+        }
+    }
+
+    for (const i of listeprospect) {
+
+        let existe = false;
+
+        for (const domaine of listenomdomaine) {
+
+            if (normaliser(domaine) === normaliser(i.domaine)) {
+                existe = true;
+                break;
+            }
+        }
+
+        if (existe === false) {
+            listenomdomaine.push(i.domaine);
+        }
+    }
+
+    // Vérifier les valeurs avant de toucher au fichier de destination
+    for (const domaine of listenomdomaine) {
+
+        if (!valeurValide(domaine) || domaine === "") {
+            console.log("Erreur : domaine invalide : " + domaine);
+            return false;
+        }
+    }
+
+    for (const i of listeprospect) {
+
+        for (const champ of champs) {
+
+            if (!valeurValide(i[champ])) {
+                console.log("Export annulé : champ " + champ +
+                    " incompatible avec le format .bp (" + i.nom + ")");
+                return false;
+            }
+        }
+    }
+
+    let contenu = "";
+    const bilan = [];
+    const fichesAttendues = [];
+
+    // On regroupe les fiches par domaine
+    for (const domaine of listenomdomaine) {
+
+        contenu += "### Domaine : " + domaine + "\r\n";
+
+        let compteur = 0;
+
+        for (const i of listeprospect) {
+
+            if (normaliser(i.domaine) === normaliser(domaine)) {
+
+                const lignenom = "Nom : " + i.nom + "\r\n";
+                const ligneprenom = "Prénom : " + i.prenom + "\r\n";
+                const ligneentreprise = "Entreprise : " + i.entreprise + "\r\n";
+                const lignefonction = "Fonction : " + i.fonction + "\r\n";
+                const lignemail = "Email : " + i.email + "\r\n";
+                const lignetel1 = "Téléphone1 : " + i.telephone1 + "\r\n";
+                const lignetel2 = "Téléphone2 : " + i.telephone2 + "\r\n";
+                const ligneremarque = "Remarque : " + i.remarque + "\r\n";
+
+                contenu += lignenom;
+                contenu += ligneprenom;
+                contenu += ligneentreprise;
+                contenu += lignefonction;
+                contenu += lignemail;
+                contenu += lignetel1;
+
+                if (i.telephone2 !== "") {
+                    contenu += lignetel2;
+                }
+
+                contenu += ligneremarque;
+
+                fichesAttendues.push(i);
+                compteur++;
+            }
+        }
+
+        bilan.push({
+            domaine: domaine,
+            nombreFiches: compteur
+        });
+    }
+
+    contenu += "END";
+
+    let dossierTemp = null;
+
+    try {
+
+        // D'après le cdc p.22, écrire dans un fichier temporaire puis le renommer
+        dossierTemp = fs.mkdtempSync(
+            path.join(path.dirname(nomdufichier), ".syncprospect-")
+        );
+
+        const fichierTemp = path.join(dossierTemp, "export.bp");
+
+        fs.writeFileSync(fichierTemp, contenu, "utf8");
+
+        if (!verifierExport(fichierTemp, listenomdomaine, fichesAttendues)) {
+            console.log("Erreur : le fichier exporté ne correspond pas aux données.");
+            return false;
+        }
+
+        if (ecrasement === true) {
+
+            fs.renameSync(fichierTemp, nomdufichier);
+
+        } else {
+
+            // linkSync échoue si un fichier existe déjà à cet emplacement
+            fs.linkSync(fichierTemp, nomdufichier);
+        }
+
+    } catch (e) {
+
+        console.log("Erreur d'écriture : " + nomdufichier + " : " + e.message);
+        return false;
+
+    } finally {
+
+        if (dossierTemp !== null) {
+
+            try {
+                fs.rmSync(dossierTemp, { recursive: true, force: true });
+            } catch (e) {
+                console.log("Attention : impossible de supprimer le dossier temporaire " + dossierTemp);
+            }
+        }
+    }
+
+    console.log("\nExport BaseProspect réussi");
+    console.log("Fichier créé : " + nomdufichier);
+
+    for (const i of bilan) {
+
+        console.log(
+            i.domaine + " : " + i.nombreFiches + " fiche(s)"
+        );
+    }
+
+    console.log("Total : " + listeprospect.length + " fiches");
+
+    return true;
+}
+
+module.exports = { exportBaseProspect };

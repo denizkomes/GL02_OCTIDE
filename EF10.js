@@ -1,86 +1,580 @@
-import Fiche from "./Fiche_prospect.js";
-import * as EF01 from "./EF01.js";
-import * as EF02 from "./EF02.js";
-import * as EF03 from "./EF03.js";
-import * as EF04 from "./EF04.js";
-import * as EF05 from "./EF05.js";
-import * as EF06 from "./EF06.js";
-import * as EF07 from "./EF07.js";
-import * as EF08 from "./EF08.js";
-import * as EF09 from "./EF09.js";
-import readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
-const menu="1. Importer un export vCard            6. Détecter les doublons\n2. Importer un export BaseProspect     7. Arbitrer les doublons\n3. Exporter vers BaseProspect          8. Vue d'ensemble par domaine\n4. Exporter vers vCard                 9. Chronologie des contacts\n5. Choisir les domaines (filtre)       H. Aide        Q. Quitter\n";
-function actualiseentete(nbfiches=0,nbdomaines=0,nbdoublons=0,select="tous les domaines"){
-    const entete="=================== SyncProspect - RegistreTPE =================== \nCollection : "+nbfiches +"fiches | "+nbdomaines+" domaines | "+nbdoublons+" groupes de doublons en attente\nSélection : "+select+"\n------------------------------------------------------------------";
-}
-async function run(){
-    const rl = readline.createInterface({ input, output });
-    let attentereponse=true;
-    const listeselect=[];//le filtre de la collection effectué par EF05 et utilisé par EF3,EF04,EF08 le reste c'est la collection entière
-    const collection=[];//la collection complète 
-    let selectactuel=[]
-    try{
-    while (attentereponse){
-        console.log(actualiseentete());//problème car ca reaffiche le truc vide
-        console.log(menu);
-        const rep= (await rl.question("Votre choix : "));
-        switch(rep){
-            case "1":
-                const rep1=(await rl.question("Saisissez le chemin du fichier VCARD que vous voulez importez: "));
-                collection.push(...EF01.importervCard(rep1));
-                nbrdomaine=new Set(listeselect.map((i)=>i.domaine)).size;
-                actualiseentete(collection.length,nbrdomaine,EF06.detecterDoublons(collection).length,selectactuel);
-                break;
-            case "2":
-                const rep2=(await rl.question("Saisissez le chemin du fichier BaseProspect que vous voulez importez: "));
-                collection.push(...EF02.importerBaseProspect(rep2));
-                nbrdomaine=new Set(listeselect.map((i)=>i.domaine)).size;
-                actualiseentete(collection.length,nbrdomaine,EF06.detecterDoublons(collection).length,selectactuel);
-                break;
-            case "3":
-                const rep3=(await rl.question("Saisissez le nom du fichier BaseProspect que vous allez créer: "));
-                EF03.exportBaseProspect(listeselect,rep3);
-                //faut actualiser l'entete
-                break;
-            case "4":
-                const rep4=(await rl.question("Saisissez le chemin du fichier VCARD que vous allez créer: "));
-                EF04.exportervCard(listeselect,rep4);
-                //faut actualiser l'entete
-                break;
-            case "5":
-                selectactuel=""//je pense c'est une liste de domaine?
-                //faut actualiser l'entete
-                break;
-                
-            case "6":
-                //faut actualiser l'entete
-                break;
-            
-            case "7":
-                //faut actualiser l'entete
-                break;
+const readline = require("node:readline/promises");
+const fs = require("node:fs");
 
-            case "8":
-                //normalement l'entete est bonne
-                EF08.visualiser_par_domaine(listeselect);
+const { importervCard } = require("./EF01.js");
+const { importerBaseProspect, normaliser } = require("./EF02.js");
+const { exportBaseProspect } = require("./EF03.js");
+const { exportervCard } = require("./EF04.js");
+const { lireSelection, filtrerPlusieurs, compter } = require("./EF05.js");
+const { detecterDoublons, afficherDoublons } = require("./EF06.js");
+const { arbitrerDoublons } = require("./EF07.js");
+const { visualiser_par_domaine } = require("./EF08.js");
+const { consulter_chronologie } = require("./EF09.js");
+
+
+function afficherMenu(collection, domaines, selection, groupes) {
+
+    console.log("\n=================== SyncProspect - RegistreTPE ===================");
+
+    console.log("Collection : " + collection.length + " fiches | " +
+        domaines.length + " domaines | " +
+        groupes.length + " groupes de doublons en attente");
+
+    if (selection === null) {
+        console.log("Sélection : tous les domaines");
+    } else {
+        console.log("Sélection : " + selection.join(", "));
+    }
+
+    console.log("------------------------------------------------------------------");
+    console.log("1. Importer un export vCard         6. Détecter les doublons");
+    console.log("2. Importer un export BaseProspect  7. Arbitrer les doublons");
+    console.log("3. Exporter vers BaseProspect       8. Vue d'ensemble par domaine");
+    console.log("4. Exporter vers vCard              9. Chronologie des contacts");
+    console.log("5. Choisir les domaines (filtre)    H. Aide       Q. Quitter");
+    console.log("------------------------------------------------------------------");
+}
+
+
+function afficherAide() {
+
+    console.log("\n--- Aide ---");
+    console.log("1 : Importer un fichier .vcf (version 3.0 ou 4.0)");
+    console.log("2 : Importer un fichier .bp");
+    console.log("3 : Exporter la sélection vers un fichier .bp");
+    console.log("4 : Exporter la sélection vers un fichier .vcf");
+    console.log("5 : Choisir les domaines (ex : 1,2 ou *)");
+    console.log("6 : Détecter les doublons sans modifier les fiches");
+    console.log("7 : Arbitrer : K1 garder la fiche 1, F fusionner, R reporter, D distinctes");
+    console.log("8 : Afficher les statistiques par domaine");
+    console.log("9 : Rechercher par nom, prénom ou entreprise puis choisir les fiches");
+    console.log("H : Afficher l'aide");
+    console.log("Q : Quitter");
+}
+
+
+function ajouterDomaines(domaines, nouveauxDomaines) {
+
+    for (const domaine of nouveauxDomaines) {
+
+        let existe = false;
+
+        for (const d of domaines) {
+            if (normaliser(d) === normaliser(domaine)) {
+                existe = true;
                 break;
-            case "9":
-                //normalement l'entete est bonne
-                EF09.consulter_chronologie(listeselect);
-                break;
-            case "H":
-                console.log("Importer un export vCard: Permet d'importer un fichier .vcf dans la collection\nImporter un export BaseProspect: Permet d'importer un fichier .bp dans la collection\nExporter vers BaseProspect: Permet de créer un fichier .bp avec la liste sélectionné\nExporter vers vCard: Permet de créer un fichier .bp avec la liste selectionné\nChoisir les domaines (filtre): Permet de choisir un domaine spécifique et de travailler sur les prospect de ce domaine seulement\nDétecter les doublons: Permet de détecter les doublons de contact dans une liste\nArbitrer les doublons: Permet de prendre une décision quant aux doublons de la liste\nVue d'ensemble par domaine: Permet de visualiser un bilan de la liste selectionné par domaine\nChronologie des contacts: Permet de de visualiser un bilan des différentes prises de contacts pour une liste de propspect selectionné\nQuitter: Fermeture du logiciel ");
-                break;
-            case "Q":
-                const rep10=(await rl.question("Etes-vous sûr de vouloir quitter? (1:oui 2:non)"));
-                if(rep10==="1")attentereponse=false;
-                if(rep10==="2")break;
+            }
+        }
+
+        if (existe === false) {
+            domaines.push(domaine);
         }
     }
+}
+
+
+// On garde aussi les domaines qui ne contiennent aucune fiche
+async function selectionnerDomaines(collection, domaines, selection, rl) {
+
+    if (collection.length === 0) {
+        console.log("La collection est vide");
+        return selection;
     }
-    finally{
-        rl.close();
+
+    for (let i = 0; i < domaines.length; i++) {
+        console.log((i + 1) + ". " + domaines[i] +
+            " (" + compter(collection, domaines[i]) + " fiche(s))");
+    }
+
+    console.log("* : Tous les domaines");
+
+    while (true) {
+
+        const rep = await rl.question(
+            "Choisissez les domaines (ex : 1,2 ou *) : "
+        );
+
+        try {
+
+            const nouvelleSelection = lireSelection(rep, domaines);
+            const prospects = filtrerPlusieurs(collection, nouvelleSelection);
+
+            if (prospects.length === 0) {
+                console.log("Sélection vide, ancienne sélection conservée");
+                return selection;
+            }
+
+            console.log("Domaines retenus : " +
+                (nouvelleSelection === null ?
+                    "Tous les domaines" : nouvelleSelection.join(", ")));
+
+            console.log(prospects.length + " fiches sélectionnées");
+
+            return nouvelleSelection;
+
+        } catch (e) {
+            console.log(e.message);
+        }
     }
 }
-await run();
+
+
+async function rechercherProspects(collection, rl) {
+
+    const critere = normaliser(await rl.question(
+        "Nom, prénom ou entreprise (ex : Smith) : "
+    ));
+
+    if (critere === "") {
+        console.log("Critère de recherche vide");
+        return;
+    }
+
+    const resultats = [];
+
+    for (const fiche of collection) {
+
+        if (
+            normaliser(fiche.nom).includes(critere) ||
+            normaliser(fiche.prenom).includes(critere) ||
+            normaliser(fiche.entreprise).includes(critere)
+        ) {
+            resultats.push(fiche);
+        }
+    }
+
+    if (resultats.length === 0) {
+        console.log("Aucun prospect trouvé");
+        return;
+    }
+
+    for (let i = 0; i < resultats.length; i++) {
+
+        const fiche = resultats[i];
+
+        console.log((i + 1) + ". " + fiche.nom + " " +
+            fiche.prenom + " - " + fiche.entreprise +
+            " - " + fiche.domaine);
+    }
+
+    while (true) {
+
+        const rep = await rl.question(
+            "Fiches à consulter (ex : 1,2 ou *) : "
+        );
+
+        let fiches;
+
+        try {
+            fiches = lireSelection(rep, resultats);
+        } catch (e) {
+            console.log(e.message);
+            continue;
+        }
+
+        if (fiches === null) {
+            fiches = resultats;
+        }
+
+        consulter_chronologie(fiches);
+
+        return;
+    }
+}
+
+
+// Une vCard ne conserve pas les domaines vides ni la position d'un TEL2 seul
+function exportvCardComplet(collection, domaines) {
+
+    for (const fiche of collection) {
+
+        if (
+            (fiche.nom.trim() === "" &&
+                fiche.prenom.trim() === "" &&
+                fiche.entreprise.trim() === "") ||
+            (fiche.telephone1 === "" && fiche.telephone2 !== "")
+        ) {
+            return false;
+        }
+    }
+
+    for (const domaine of domaines) {
+        if (compter(collection, domaine) === 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+
+async function confirmerSortie(rl, nonExportees) {
+
+    if (nonExportees === false) {
+        return true;
+    }
+
+    let rep = "";
+
+    while (rep !== "o" && rep !== "n") {
+
+        rep = (await rl.question(
+            "Des données ne sont pas exportées. Quitter ? (o/n) : "
+        )).trim().toLowerCase();
+    }
+
+    return rep === "o";
+}
+
+
+async function menuPrincipal() {
+
+    const rl = readline.createInterface({
+        input: process.stdin,
+        output: process.stdout
+    });
+
+    const collection = [];
+    const domaines = [];
+    const groupesDistincts = [];
+    const sources = [];
+
+    let selection = null;
+    let nonExportees = false;
+    let continuer = true;
+    let controleur = null;
+    let fermee = false;
+
+    // Gestion de Ctrl+C pendant une saisie
+    rl.on("SIGINT", function () {
+        if (controleur !== null) {
+            controleur.abort();
+        }
+    });
+
+    rl.on("close", function () {
+        fermee = true;
+
+        if (controleur !== null) {
+            controleur.abort();
+        }
+    });
+
+    async function poserQuestion(message) {
+
+        if (fermee) {
+            throw new Error("Interface fermée");
+        }
+
+        controleur = new AbortController();
+
+        try {
+            return await rl.question(message, {
+                signal: controleur.signal
+            });
+
+        } finally {
+            controleur = null;
+        }
+    }
+
+    const saisie = {
+        question: poserQuestion
+    };
+
+
+    while (continuer && !fermee) {
+
+        const groupes = detecterDoublons(
+            collection, groupesDistincts, true
+        );
+
+        afficherMenu(collection, domaines, selection, groupes);
+
+        try {
+
+            const choix = (await saisie.question(
+                "Votre choix : "
+            )).trim().toUpperCase();
+
+            switch (choix) {
+
+                // EF01 : Import vCard
+                case "1": {
+
+                    const chemin = (await saisie.question(
+                        "Chemin du fichier (ex : contacts.vcf) : "
+                    )).trim();
+
+                    const domaine = (await saisie.question(
+                        "Domaine par défaut (facultatif) : "
+                    )).trim();
+
+                    const prospects = importervCard(chemin, domaine);
+
+                    if (prospects.length > 0) {
+
+                        sources.push(fs.realpathSync(chemin));
+
+                        for (const fiche of prospects) {
+                            collection.push(fiche);
+                            ajouterDomaines(domaines, [fiche.domaine]);
+                        }
+
+                        nonExportees = true;
+                    }
+
+                    break;
+                }
+
+
+                // EF02 : Import BaseProspect
+                case "2": {
+
+                    const chemin = (await saisie.question(
+                        "Chemin du fichier (ex : prosp_1.bp) : "
+                    )).trim();
+
+                    const resultat = importerBaseProspect(chemin);
+
+                    sources.push(fs.realpathSync(chemin));
+
+                    for (const fiche of resultat.prospects) {
+                        collection.push(fiche);
+                    }
+
+                    ajouterDomaines(domaines, resultat.domaines);
+
+                    console.log(resultat.nombreFiches + " fiches et " +
+                        resultat.nombreDomaines + " domaines importés");
+
+                    for (const d of resultat.bilanDomaines) {
+
+                        console.log(d.domaine + " : " +
+                            d.nombreFiches + " fiche(s)");
+                    }
+
+                    for (const a of resultat.avertissements) {
+
+                        console.log(a.fichier + " - Ligne " +
+                            a.ligne + " : " + a.message);
+                    }
+
+                    if (resultat.nombreFiches > 0 ||
+                        resultat.nombreDomaines > 0) {
+
+                        nonExportees = true;
+                    }
+
+                    break;
+                }
+
+
+                // EF03 et EF04 : Export des prospects
+                case "3":
+                case "4": {
+
+                    const prospects = filtrerPlusieurs(
+                        collection, selection
+                    );
+
+                    if (prospects.length === 0) {
+                        console.log("Aucun prospect à exporter");
+                        break;
+                    }
+
+                    const extension = choix === "3" ? ".bp" : ".vcf";
+
+                    const chemin = (await saisie.question(
+                        "Fichier de sortie (ex : sortie" +
+                        extension + ") : "
+                    )).trim();
+
+                    // Ne pas modifier un fichier source importé (ENF03)
+                    if (
+                        fs.existsSync(chemin) &&
+                        sources.includes(fs.realpathSync(chemin))
+                    ) {
+                        console.log("Export annulé : choisissez un autre fichier que le fichier source");
+                        break;
+                    }
+
+                    const domainesExportes =
+                        selection === null ? domaines : selection;
+
+                    let succes;
+
+                    if (choix === "3") {
+
+                        succes = await exportBaseProspect(
+                            prospects, chemin, saisie,
+                            groupes.length, domainesExportes
+                        );
+
+                    } else {
+
+                        succes = await exportervCard(
+                            prospects, chemin, saisie
+                        );
+                    }
+
+                    if (
+                        succes === true &&
+                        prospects.length === collection.length &&
+                        domainesExportes.length === domaines.length
+                    ) {
+
+                        if (choix === "3" ||
+                            exportvCardComplet(collection, domaines)) {
+
+                            nonExportees = false;
+                        }
+                    }
+
+                    break;
+                }
+
+
+                // EF05 : Filtrer par domaine
+                case "5": {
+
+                    selection = await selectionnerDomaines(
+                        collection, domaines, selection, saisie
+                    );
+
+                    break;
+                }
+
+
+                // EF06 : Détecter les doublons
+                case "6": {
+
+                    afficherDoublons(groupes, collection);
+
+                    break;
+                }
+
+
+                // EF07 : Arbitrer les doublons
+                case "7": {
+
+                    if (groupes.length === 0) {
+                        console.log("Aucun doublon à arbitrer");
+                        break;
+                    }
+
+                    const ancienneTaille = collection.length;
+
+                    try {
+
+                        await arbitrerDoublons(
+                            collection, saisie, groupesDistincts
+                        );
+
+                    } finally {
+
+                        if (ancienneTaille !== collection.length) {
+                            nonExportees = true;
+                        }
+                    }
+
+                    break;
+                }
+
+
+                // EF08 : Visualiser par domaine
+                case "8": {
+
+                    const prospects = filtrerPlusieurs(
+                        collection, selection
+                    );
+
+                    const domainesSelectionnes =
+                        selection === null ? domaines : selection;
+
+                    visualiser_par_domaine(
+                        prospects, domainesSelectionnes
+                    );
+
+                    break;
+                }
+
+
+                // EF09 : Consulter la chronologie
+                case "9": {
+
+                    await rechercherProspects(collection, saisie);
+
+                    break;
+                }
+
+
+                case "H": {
+
+                    afficherAide();
+
+                    break;
+                }
+
+
+                case "Q": {
+
+                    if (await confirmerSortie(saisie, nonExportees)) {
+                        continuer = false;
+                    }
+
+                    break;
+                }
+
+
+                default: {
+
+                    console.log(
+                        "Choix invalide, veuillez saisir 1 à 9, H ou Q"
+                    );
+                }
+            }
+
+        } catch (e) {
+
+            if (fermee) {
+                break;
+            }
+
+            if (e.name === "AbortError") {
+
+                console.log("\nInterruption demandée");
+
+                try {
+
+                    if (await confirmerSortie(saisie, nonExportees)) {
+                        continuer = false;
+                    }
+
+                } catch (erreur) {
+
+                    if (!fermee) {
+                        console.log("Sortie annulée");
+                    }
+                }
+
+            } else {
+
+                console.log("Erreur : " + e.message);
+            }
+        }
+    }
+
+    if (fermee && nonExportees) {
+        console.log("Attention : données non exportées");
+    }
+
+    rl.close();
+
+    console.log("Au revoir !");
+}
+
+
+menuPrincipal().catch(function (e) {
+    console.log("Erreur : " + e.message);
+});

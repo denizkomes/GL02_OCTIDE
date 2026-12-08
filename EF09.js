@@ -1,62 +1,218 @@
-import Fiche from "./Fiche_prospect.js";
-import { importerBaseProspect } from "./EF02.js";
+const { normaliser } = require("./EF02.js");
 
-const fichierimprimantes ="./data_SujetB/ImprimanteMultifonctionPhotocopieur/prosp_1.bp"; //celui avec 2 tels
-const fichierboissons="./data_SujetB/BoissonsEtFontaineAEau/prosp_1.bp"; //rempli 1 seul tel
-const fichiercession="./data_SujetB/CessionEtTransmissionEntreprise/prosp_1.bp"; //vide
-const fichiercompta="./data_SujetB/ComptabilitEtGestion/prosp_1.bp";//vide
-const fichierpermtel="./data_SujetB/PermanenceTelephonique/prosp_1.bp";//1 fiche
-const fichierportique ="./data_SujetB/PortiquesDeSecurite/prosp_1.bp";//2tel
+// Algorithme pour vérifier si la date est bonne
+function dateValide(jour, mois, annee) {
 
-const listeboissons=importerBaseProspect(fichierboissons);
-const listeportique=importerBaseProspect(fichierportique);
-const listeperm=importerBaseProspect(fichierpermtel);
-let listetest=[...listeperm.prospects,...listeboissons.prospects,...listeportique.prospects];
+    if (mois < 1 || mois > 12 || jour < 1) {
+        return false;
+    }
 
-function dateValide(j, m, a){//algorithme pour verifier si la date est bonne
-    if (m < 1 || m > 12 || j < 1) return false;
-    const bissextile = (a % 4 === 0) && (a % 100 !== 0 || a % 400 === 0);
-    const nbJours = [31, bissextile ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    return j <= nbJours[m - 1];
+    const nbJours = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+    // Vérifier si l'année est bissextile
+    if (annee % 4 === 0 && (annee % 100 !== 0 || annee % 400 === 0)) {
+        nbJours[1] = 29;
+    }
+
+    if (jour > nbJours[mois - 1]) {
+        return false;
+    }
+
+    return true;
 }
 
 
-function consulter_chronologie(listeprospect){
-    const evenement = [];
+// Vérifier le format jj/mm/aa - texte ou jj/mm/aa : texte
+function formatValide(texte) {
+
+    if (texte.length < 12) {
+        return false;
+    }
+
+    if (texte[2] !== "/" || texte[5] !== "/") {
+        return false;
+    }
+
+    if (texte[8] !== " " || texte[10] !== " ") {
+        return false;
+    }
+
+    if (texte[9] !== "-" && texte[9] !== ":") {
+        return false;
+    }
+
+    // Vérifier les chiffres de la date
+    for (let i = 0; i < 8; i++) {
+
+        if (i !== 2 && i !== 5) {
+            if (texte[i] < "0" || texte[i] > "9") {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+
+// Afficher la chronologie des prospects sélectionnés
+function consulter_chronologie(listeprospect) {
+
+    const evenements = [];
     const nonDates = [];
-    if (listeprospect.length===0){
+    const sansRemarque = [];
+    const contactsDistincts = [];
+
+    if (listeprospect.length === 0) {
         console.log("Aucun prospect trouvé");
         return;
-    } 
-    for (const i of listeprospect){
-        if (i.remarque != ""){
-           const listevent= i.remarque.split(";");//pour séparer quand il y a plusieurs remarques
-           for(const event of listevent){
-                const d=event.trim();
-                if (/^\d{2}\/\d{2}\/\d{2}/.test(d)){
-                const [j, m, aa] = d.slice(0, 8).split("/").map(Number);
-                const a = 2000 + aa;
-                if (dateValide(j, m, a)){
-                    const date = d.slice(0, 8);
-                    const commentaire = d.slice(11).trim();
-                        const double = evenement.some(e => e.date === date && e.commentaire === commentaire);
-                        if (!double){
-                        evenement.push({ fiche: i, date: date, commentaire: commentaire, cle: a * 10000 + m * 100 + j });
+    }
+
+    for (const prospect of listeprospect) {
+
+        // Compter les prospects distincts
+        const cleIdentite = normaliser(prospect.nom) + "|" +
+            normaliser(prospect.prenom) + "|" +
+            normaliser(prospect.entreprise);
+
+        if (!contactsDistincts.includes(cleIdentite)) {
+            contactsDistincts.push(cleIdentite);
+        }
+
+        // Vérifier si la fiche contient une remarque
+        if (prospect.remarque.trim() === "") {
+
+            sansRemarque.push(prospect);
+            continue;
+        }
+
+        // Séparer les différents événements de la remarque
+        const listevent = prospect.remarque.split(";");
+
+        for (const event of listevent) {
+
+            const texte = event.trim();
+
+            // Ignorer les événements vides
+            if (texte === "") {
+                continue;
+            }
+
+            let dateCorrecte = false;
+
+            if (formatValide(texte)) {
+
+                const elements = texte.slice(0, 8).split("/");
+
+                const jour = Number(elements[0]);
+                const mois = Number(elements[1]);
+                const annee = 2000 + Number(elements[2]);
+
+                if (dateValide(jour, mois, annee)) {
+
+                    dateCorrecte = true;
+
+                    const date = elements[0] + "/" +
+                        elements[1] + "/" + annee;
+
+                    const commentaire = texte.slice(11).trim();
+
+                    // Vérifier si l'événement existe déjà pour ce prospect
+                    let double = false;
+
+                    for (const e of evenements) {
+
+                        if (
+                            e.date === date &&
+                            e.commentaire === commentaire &&
+                            normaliser(e.fiche.nom) === normaliser(prospect.nom) &&
+                            normaliser(e.fiche.prenom) === normaliser(prospect.prenom) &&
+                            normaliser(e.fiche.entreprise) === normaliser(prospect.entreprise)
+                        ) {
+                            double = true;
+                            break;
                         }
+                    }
+
+                    // Ajouter l'événement s'il n'est pas déjà présent
+                    if (double === false) {
+
+                        evenements.push({
+                            fiche: prospect,
+                            date: date,
+                            commentaire: commentaire,
+                            cle: annee * 10000 + mois * 100 + jour
+                        });
+                    }
                 }
             }
-            nonDates.push({ fiche: i, texte: d });
-           }
+
+            // Si la date est absente ou incorrecte
+            if (dateCorrecte === false) {
+
+                nonDates.push({
+                    fiche: prospect,
+                    texte: texte
+                });
+            }
         }
-       
     }
-    evenement.sort((x, y) => x.cle - y.cle);
-    console.log("CHRONOLOGIE - "+listeprospect.length+" prospects, "+evenement.length+"événements (tri par date croissante)");
-    for(const e of evenement){
-        console.log(e.date+"  "+e.fiche.nom+" "+e.fiche.prenom+ " ("+e.fiche.entreprise+")  - "+e.fiche.domaine);
-        console.log("          "+e.commentaire);
+
+    // Trier les événements par date croissante
+    evenements.sort(function (x, y) {
+        return x.cle - y.cle;
+    });
+
+    console.log(
+        "\nCHRONOLOGIE - " +
+        contactsDistincts.length + " prospects, " +
+        evenements.length + " événements (tri par date croissante)"
+    );
+
+    // Afficher les événements datés
+    for (const e of evenements) {
+
+        console.log(
+            e.date + "   " +
+            e.fiche.nom + " " +
+            e.fiche.prenom + " (" +
+            e.fiche.entreprise + ") - " +
+            e.fiche.domaine
+        );
+
+        console.log("           " + e.commentaire);
     }
-    console.log("Événements non datés :"+nonDates.length);
+
+    if (evenements.length === 0) {
+        console.log("Aucun événement daté");
+    }
+
+    // Afficher les événements non datés
+    console.log("\nÉvénements non datés : " + nonDates.length);
+
+    for (const e of nonDates) {
+
+        console.log(
+            "Date non déterminée - " +
+            e.fiche.nom + " " +
+            e.fiche.prenom + " (" +
+            e.fiche.entreprise + ") - " +
+            e.fiche.domaine
+        );
+
+        console.log("           " + e.texte);
+    }
+
+    // Afficher les prospects qui n'ont aucune remarque
+    console.log("\nFiches sans remarque : " + sansRemarque.length);
+
+    for (const prospect of sansRemarque) {
+
+        console.log(
+            prospect.nom + " " + prospect.prenom +
+            " (" + prospect.entreprise + ")"
+        );
+    }
 }
-//consulter_chronologie(listeboissons.prospects);
-module.exports={consulter_chronologie};
+
+module.exports = { consulter_chronologie };
